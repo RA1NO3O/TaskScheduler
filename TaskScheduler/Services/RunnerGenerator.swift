@@ -1,7 +1,7 @@
 import Foundation
 
 enum RunnerGenerator {
-    /// Writes an executable shell runner that enforces conditions/timeout and appends history JSON via companion tool logic in-shell.
+    /// Writes an executable shell runner that enforces conditions/timeout and appends history JSON.
     static func writeRunner(for task: ScheduledTask) throws -> URL {
         let url = AppPaths.runnerURL(for: task.id)
         let historyURL = AppPaths.historyURL(for: task.id)
@@ -20,27 +20,61 @@ enum RunnerGenerator {
             envExports += "export \(shellEscape(key))=\(shellEscape(value))\n"
         }
 
+        let workdirBlock: String
+        if workdir.isEmpty {
+            workdirBlock = ""
+        } else {
+            workdirBlock = """
+            cd \(shellEscape(workdir)) || {
+              TS_SKIPPED='工作目录无效' TS_EXIT='1' append_history
+              exit 1
+            }
+
+            """
+        }
+
+        let runBlock: String
+        if timeout > 0 {
+            runBlock = """
+            /usr/bin/perl -e 'alarm shift; exec @ARGV' \(timeout) \(executable) \(args) >"$STDOUT_FILE" 2>"$STDERR_FILE"
+            EXIT_CODE=$?
+            if [[ $EXIT_CODE -eq 142 || $EXIT_CODE -eq 14 ]]; then
+              TS_SKIPPED='超时 (\(timeout)s)' TS_EXIT="$EXIT_CODE" append_history
+              exit $EXIT_CODE
+            fi
+            """
+        } else {
+            runBlock = """
+            \(executable) \(args) >"$STDOUT_FILE" 2>"$STDERR_FILE"
+            EXIT_CODE=$?
+            """
+        }
+
         let script = """
         #!/bin/zsh
         set -u
-        TASK_ID="\(taskID)"
-        HISTORY_FILE="\(historyURL.path)"
-        LOGS_DIR="\(logsDir)"
+        TASK_ID=\(shellEscape(taskID))
+        HISTORY_FILE=\(shellEscape(historyURL.path))
+        LOGS_DIR=\(shellEscape(logsDir))
         RUN_ID="$(uuidgen | tr '[:upper:]' '[:lower:]')"
         STARTED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
         STDOUT_FILE="$LOGS_DIR/${TASK_ID}_${RUN_ID}.out"
         STDERR_FILE="$LOGS_DIR/${TASK_ID}_${RUN_ID}.err"
-        SKIPPED=""
         EXIT_CODE=0
 
         append_history() {
-          local ended_at skipped exit_code
-          ended_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-          skipped="${1:-}"
-          exit_code="${2:-}"
-          /usr/bin/python3 - <<'PY' "$HISTORY_FILE" "$TASK_ID" "$RUN_ID" "$STARTED_AT" "$ended_at" "$skipped" "$exit_code" "$STDOUT_FILE" "$STDERR_FILE"
-        import json, sys, os
-        path, task_id, run_id, started, ended, skipped, exit_code, stdout_p, stderr_p = sys.argv[1:]
+          export TS_HISTORY_FILE="$HISTORY_FILE"
+          export TS_TASK_ID="$TASK_ID"
+          export TS_RUN_ID="$RUN_ID"
+          export TS_STARTED_AT="$STARTED_AT"
+          export TS_ENDED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          export TS_SKIPPED="${TS_SKIPPED:-}"
+          export TS_EXIT="${TS_EXIT:-}"
+          export TS_STDOUT="$STDOUT_FILE"
+          export TS_STDERR="$STDERR_FILE"
+          /usr/bin/python3 - <<'PY'
+        import json, os
+        path = os.environ["TS_HISTORY_FILE"]
         records = []
         if os.path.exists(path):
             try:
@@ -48,15 +82,17 @@ enum RunnerGenerator {
                     records = json.load(f)
             except Exception:
                 records = []
+        exit_code = os.environ.get("TS_EXIT") or ""
+        skipped = os.environ.get("TS_SKIPPED") or ""
         record = {
-            "id": run_id,
-            "taskID": task_id,
-            "startedAt": started,
-            "endedAt": ended,
+            "id": os.environ["TS_RUN_ID"],
+            "taskID": os.environ["TS_TASK_ID"],
+            "startedAt": os.environ["TS_STARTED_AT"],
+            "endedAt": os.environ["TS_ENDED_AT"],
             "exitCode": None if exit_code == "" else int(exit_code),
             "skippedReason": skipped or None,
-            "stdoutPath": stdout_p,
-            "stderrPath": stderr_p,
+            "stdoutPath": os.environ.get("TS_STDOUT"),
+            "stderrPath": os.environ.get("TS_STDERR"),
         }
         records.insert(0, record)
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -65,12 +101,10 @@ enum RunnerGenerator {
         PY
         }
 
-        # Conditions
         if [[ "\(requireAC ? "1" : "0")" == "1" ]]; then
-          if ! pmset -g batt 2>/dev/null | grep -qi "AC Power"; then
-            # Desktop Macs without battery still report AC via ps.
-            if pmset -g batt 2>/dev/null | grep -qi "Battery"; then
-              append_history "需要接通电源" ""
+          if pmset -g batt 2>/dev/null | grep -qi "Battery"; then
+            if ! pmset -g batt 2>/dev/null | grep -qi "AC Power"; then
+              TS_SKIPPED='需要接通电源' TS_EXIT='' append_history
               exit 0
             fi
           fi
@@ -78,27 +112,14 @@ enum RunnerGenerator {
 
         if [[ "\(requireNet ? "1" : "0")" == "1" ]]; then
           if ! /sbin/ping -c 1 -W 1000 1.1.1.1 >/dev/null 2>&1; then
-            append_history "需要网络连接" ""
+            TS_SKIPPED='需要网络连接' TS_EXIT='' append_history
             exit 0
           fi
         fi
 
-        \(envExports)
-        \(workdir.isEmpty ? "" : "cd \(shellEscape(workdir)) || { append_history \"工作目录无效\" \"1\"; exit 1; }")
+        \(envExports)\(workdirBlock)\(runBlock)
 
-        if [[ \(timeout) -gt 0 ]]; then
-          /usr/bin/perl -e 'alarm shift; exec @ARGV' \(timeout) \(executable) \(args) >"$STDOUT_FILE" 2>"$STDERR_FILE"
-          EXIT_CODE=$?
-          if [[ $EXIT_CODE -eq 142 || $EXIT_CODE -eq 14 ]]; then
-            append_history "超时 (\(timeout)s)" "$EXIT_CODE"
-            exit $EXIT_CODE
-          fi
-        else
-          \(executable) \(args) >"$STDOUT_FILE" 2>"$STDERR_FILE"
-          EXIT_CODE=$?
-        fi
-
-        append_history "" "$EXIT_CODE"
+        TS_SKIPPED='' TS_EXIT="$EXIT_CODE" append_history
         exit $EXIT_CODE
         """
 
