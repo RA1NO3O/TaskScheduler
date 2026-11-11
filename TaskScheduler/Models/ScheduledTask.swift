@@ -12,12 +12,12 @@ enum TriggerKind: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .once: return "一次"
-        case .daily: return "每天"
-        case .weekly: return "每周"
-        case .monthly: return "每月"
-        case .interval: return "固定间隔"
-        case .atLogin: return "登录时"
+        case .once: return L10n.string("trigger.once")
+        case .daily: return L10n.string("trigger.daily")
+        case .weekly: return L10n.string("trigger.weekly")
+        case .monthly: return L10n.string("trigger.monthly")
+        case .interval: return L10n.string("trigger.interval")
+        case .atLogin: return L10n.string("trigger.at_login")
         }
     }
 }
@@ -37,18 +37,20 @@ struct TaskTrigger: Codable, Equatable, Hashable {
         let time = startDate.formatted(date: .omitted, time: .shortened)
         switch kind {
         case .once:
-            return "一次 · \(startDate.formatted(date: .abbreviated, time: .shortened))"
+            return L10n.string("trigger.summary.once", startDate.formatted(date: .abbreviated, time: .shortened))
         case .daily:
-            return "每天 · \(time)"
+            return L10n.string("trigger.summary.daily", time)
         case .weekly:
-            let names = weekdays.sorted().map { Self.weekdayName($0) }.joined(separator: "、")
-            return "每周 \(names) · \(time)"
+            let names = ListFormatter.localizedString(
+                byJoining: weekdays.sorted().map { Self.weekdayName($0) }
+            )
+            return L10n.string("trigger.summary.weekly", names, time)
         case .monthly:
-            return "每月 \(dayOfMonth) 日 · \(time)"
+            return L10n.string("trigger.summary.monthly", dayOfMonth, time)
         case .interval:
-            return "每 \(Self.formatInterval(intervalSeconds))"
+            return L10n.string("trigger.summary.interval", Self.formatInterval(intervalSeconds))
         case .atLogin:
-            return "登录时"
+            return L10n.string("trigger.summary.at_login")
         }
     }
 
@@ -60,12 +62,12 @@ struct TaskTrigger: Codable, Equatable, Hashable {
 
     private static func formatInterval(_ seconds: Int) -> String {
         if seconds % 3600 == 0 {
-            return "\(seconds / 3600) 小时"
+            return L10n.string("trigger.interval.hours", seconds / 3600)
         }
         if seconds % 60 == 0 {
-            return "\(seconds / 60) 分钟"
+            return L10n.string("trigger.interval.minutes", seconds / 60)
         }
-        return "\(seconds) 秒"
+        return L10n.string("trigger.interval.seconds", seconds)
     }
 }
 
@@ -109,12 +111,12 @@ struct ScheduledTask: Codable, Identifiable, Equatable, Hashable {
     var modifiedAt: Date
 
     var label: String {
-        "com.ra1n.taskscheduler.\(id.uuidString.lowercased())"
+        "\(AppPaths.labelPrefix)\(id.uuidString.lowercased())"
     }
 
     init(
         id: UUID = UUID(),
-        name: String = "新建任务",
+        name: String? = nil,
         notes: String = "",
         enabled: Bool = true,
         trigger: TaskTrigger = TaskTrigger(),
@@ -125,7 +127,7 @@ struct ScheduledTask: Codable, Identifiable, Equatable, Hashable {
         modifiedAt: Date = Date()
     ) {
         self.id = id
-        self.name = name
+        self.name = name ?? L10n.newTaskName
         self.notes = notes
         self.enabled = enabled
         self.trigger = trigger
@@ -149,9 +151,11 @@ struct RunRecord: Codable, Identifiable, Equatable, Hashable {
 
     var statusText: String {
         if let skippedReason {
-            return "跳过：\(skippedReason)"
+            return L10n.string("status.skipped_format", L10n.localizeSkipReason(skippedReason))
         }
-        guard let exitCode else { return "运行中" }
-        return exitCode == 0 ? "成功" : "失败 (\(exitCode))"
+        guard let exitCode else { return L10n.string("status.running") }
+        return exitCode == 0
+            ? L10n.string("status.success")
+            : L10n.string("status.failed_format", exitCode)
     }
 }

@@ -2,6 +2,7 @@
 DerivedData/
 build/
 *.xcuserstate
+**/xcuserdata/
 *.xcuserdata/
 *.moved-aside
 *.hmap
@@ -10,6 +11,7 @@ build/
 *.dSYM
 timeline.xctimeline
 playground.xcworkspace
+xcshareddata/WorkspaceSettings.xcsettings
 
 # Swift Package Manager
 .build/

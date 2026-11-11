@@ -17,18 +17,22 @@ struct TaskEditorView: View {
         _selectedWeekdays = State(initialValue: Set(task.trigger.weekdays))
     }
 
+    private var isNewTask: Bool {
+        draft.createdAt == draft.modifiedAt && draft.name == L10n.newTaskName
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section("常规") {
-                    TextField("名称", text: $draft.name)
-                    Toggle("启用", isOn: $draft.enabled)
-                    TextField("备注", text: $draft.notes, axis: .vertical)
+                Section(L10n.string("section.general")) {
+                    TextField(L10n.string("field.name"), text: $draft.name)
+                    Toggle(L10n.string("field.enabled"), isOn: $draft.enabled)
+                    TextField(L10n.string("field.notes"), text: $draft.notes, axis: .vertical)
                         .lineLimit(2...4)
                 }
 
-                Section("触发器") {
-                    Picker("类型", selection: $draft.trigger.kind) {
+                Section(L10n.string("section.trigger")) {
+                    Picker(L10n.string("field.type"), selection: $draft.trigger.kind) {
                         ForEach(TriggerKind.allCases) { kind in
                             Text(kind.title).tag(kind)
                         }
@@ -37,72 +41,97 @@ struct TaskEditorView: View {
 
                     switch draft.trigger.kind {
                     case .once:
-                        DatePicker("运行时间", selection: $draft.trigger.startDate)
+                        DatePicker(L10n.string("editor.run_at"), selection: $draft.trigger.startDate)
                     case .daily:
-                        DatePicker("每天于", selection: $draft.trigger.startDate, displayedComponents: .hourAndMinute)
+                        DatePicker(
+                            L10n.string("editor.daily_at"),
+                            selection: $draft.trigger.startDate,
+                            displayedComponents: .hourAndMinute
+                        )
                     case .weekly:
-                        DatePicker("时间", selection: $draft.trigger.startDate, displayedComponents: .hourAndMinute)
+                        DatePicker(
+                            L10n.string("editor.time"),
+                            selection: $draft.trigger.startDate,
+                            displayedComponents: .hourAndMinute
+                        )
                         weekdayPicker
                     case .monthly:
-                        DatePicker("时间", selection: $draft.trigger.startDate, displayedComponents: .hourAndMinute)
+                        DatePicker(
+                            L10n.string("editor.time"),
+                            selection: $draft.trigger.startDate,
+                            displayedComponents: .hourAndMinute
+                        )
                         Stepper(value: $draft.trigger.dayOfMonth, in: 1...31) {
-                            Text("每月 \(draft.trigger.dayOfMonth) 日")
+                            Text(L10n.string("editor.day_of_month_format", draft.trigger.dayOfMonth))
                         }
                     case .interval:
                         Stepper(value: $draft.trigger.intervalSeconds, in: 10...86400, step: 10) {
-                            Text("间隔 \(draft.trigger.intervalSeconds) 秒")
+                            Text(L10n.string("editor.interval_format", draft.trigger.intervalSeconds))
                         }
                     case .atLogin:
-                        Text("用户登录（或 LaunchAgent 加载）时运行一次。")
+                        Text(L10n.string("editor.at_login_help"))
                             .foregroundStyle(.secondary)
                     }
                 }
 
-                Section("操作") {
+                Section(L10n.string("section.action")) {
                     HStack {
-                        TextField("可执行文件", text: $draft.action.executablePath)
-                        Button("选择…") { pickExecutable() }
+                        TextField(L10n.string("field.executable"), text: $draft.action.executablePath)
+                        Button(L10n.string("common.choose")) { pickExecutable() }
                     }
-                    TextField("参数（每行一个）", text: $draft.action.arguments, axis: .vertical)
+                    TextField(L10n.string("field.arguments_hint"), text: $draft.action.arguments, axis: .vertical)
                         .lineLimit(2...6)
                         .font(.system(.body, design: .monospaced))
                     HStack {
-                        TextField("工作目录（可选）", text: $draft.action.workingDirectory)
-                        Button("选择…") { pickDirectory() }
+                        TextField(
+                            L10n.string("field.working_directory_optional"),
+                            text: $draft.action.workingDirectory
+                        )
+                        Button(L10n.string("common.choose")) { pickDirectory() }
                     }
-                    TextField("环境变量 KEY=VALUE（每行一个）", text: $environmentText, axis: .vertical)
-                        .lineLimit(2...6)
-                        .font(.system(.body, design: .monospaced))
+                    TextField(
+                        L10n.string("field.environment_hint"),
+                        text: $environmentText,
+                        axis: .vertical
+                    )
+                    .lineLimit(2...6)
+                    .font(.system(.body, design: .monospaced))
                 }
 
-                Section("条件") {
-                    Toggle("仅在接通电源时运行", isOn: $draft.conditions.requireACPower)
-                    Toggle("仅在网络可用时运行", isOn: $draft.conditions.requireNetwork)
+                Section(L10n.string("section.conditions")) {
+                    Toggle(L10n.string("editor.require_ac_toggle"), isOn: $draft.conditions.requireACPower)
+                    Toggle(L10n.string("editor.require_network_toggle"), isOn: $draft.conditions.requireNetwork)
                 }
 
-                Section("设置") {
-                    Toggle("允许按需运行", isOn: $draft.settings.allowDemandStart)
-                    Toggle("失败时保持重试", isOn: $draft.settings.restartOnFailure)
+                Section(L10n.string("section.settings")) {
+                    Toggle(L10n.string("editor.allow_demand_toggle"), isOn: $draft.settings.allowDemandStart)
+                    Toggle(L10n.string("editor.restart_toggle"), isOn: $draft.settings.restartOnFailure)
                     if draft.settings.restartOnFailure {
                         Stepper(value: $draft.settings.maxRestarts, in: 1...20) {
-                            Text("最多重试 \(draft.settings.maxRestarts) 次")
+                            Text(L10n.string("editor.max_restarts_format", draft.settings.maxRestarts))
                         }
                     }
                     Stepper(value: $draft.settings.timeoutSeconds, in: 0...86400, step: 30) {
-                        Text(draft.settings.timeoutSeconds == 0 ? "无超时" : "超时 \(draft.settings.timeoutSeconds) 秒")
+                        Text(
+                            draft.settings.timeoutSeconds == 0
+                                ? L10n.string("editor.no_timeout")
+                                : L10n.string("editor.timeout_format", draft.settings.timeoutSeconds)
+                        )
                     }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(draft.createdAt == draft.modifiedAt && draft.name == "新建任务" ? "新建任务" : "编辑任务")
+            .navigationTitle(isNewTask ? L10n.string("editor.new_title") : L10n.string("editor.edit_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(L10n.string("common.cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("存储") { save() }
-                        .disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                  || draft.action.executablePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button(L10n.string("common.save")) { save() }
+                        .disabled(
+                            draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                || draft.action.executablePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        )
                 }
             }
             .frame(minWidth: 560, minHeight: 520)
@@ -111,7 +140,7 @@ struct TaskEditorView: View {
 
     private var weekdayPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("星期")
+            Text(L10n.string("editor.weekdays"))
             HStack {
                 ForEach(1...7, id: \.self) { day in
                     let title = Calendar.current.veryShortWeekdaySymbols[day - 1]

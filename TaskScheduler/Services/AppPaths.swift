@@ -1,7 +1,7 @@
 import Foundation
 
 enum AppPaths {
-    static let labelPrefix = "com.ra1n.taskscheduler."
+    static let labelPrefix = "dev.ra1no3o.taskscheduler."
 
     static var applicationSupport: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!

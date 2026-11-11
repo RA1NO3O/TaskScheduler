@@ -26,7 +26,7 @@ enum RunnerGenerator {
         } else {
             workdirBlock = """
             cd \(shellEscape(workdir)) || {
-              TS_SKIPPED='工作目录无效' TS_EXIT='1' append_history
+              TS_SKIPPED='invalid_working_directory' TS_EXIT='1' append_history
               exit 1
             }
 
@@ -39,7 +39,7 @@ enum RunnerGenerator {
             /usr/bin/perl -e 'alarm shift; exec @ARGV' \(timeout) \(executable) \(args) >"$STDOUT_FILE" 2>"$STDERR_FILE"
             EXIT_CODE=$?
             if [[ $EXIT_CODE -eq 142 || $EXIT_CODE -eq 14 ]]; then
-              TS_SKIPPED='超时 (\(timeout)s)' TS_EXIT="$EXIT_CODE" append_history
+              TS_SKIPPED='timeout:\(timeout)' TS_EXIT="$EXIT_CODE" append_history
               exit $EXIT_CODE
             fi
             """
@@ -104,7 +104,7 @@ enum RunnerGenerator {
         if [[ "\(requireAC ? "1" : "0")" == "1" ]]; then
           if pmset -g batt 2>/dev/null | grep -qi "Battery"; then
             if ! pmset -g batt 2>/dev/null | grep -qi "AC Power"; then
-              TS_SKIPPED='需要接通电源' TS_EXIT='' append_history
+              TS_SKIPPED='ac_power_required' TS_EXIT='' append_history
               exit 0
             fi
           fi
@@ -112,7 +112,7 @@ enum RunnerGenerator {
 
         if [[ "\(requireNet ? "1" : "0")" == "1" ]]; then
           if ! /sbin/ping -c 1 -W 1000 1.1.1.1 >/dev/null 2>&1; then
-            TS_SKIPPED='需要网络连接' TS_EXIT='' append_history
+            TS_SKIPPED='network_required' TS_EXIT='' append_history
             exit 0
           fi
         fi

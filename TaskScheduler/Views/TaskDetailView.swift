@@ -15,15 +15,15 @@ struct TaskDetailView: View {
 
         var title: String {
             switch self {
-            case .overview: return "概览"
-            case .history: return "历史"
+            case .overview: return L10n.string("detail.overview")
+            case .history: return L10n.string("detail.history")
             }
         }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("面板", selection: $pane) {
+            Picker(L10n.string("detail.pane"), selection: $pane) {
                 ForEach(DetailPane.allCases) { item in
                     Text(item.title).tag(item)
                 }
@@ -43,14 +43,14 @@ struct TaskDetailView: View {
         .navigationTitle(task.name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("编辑", action: onEdit)
+                Button(L10n.string("common.edit"), action: onEdit)
                     .keyboardShortcut("e", modifiers: .command)
             }
             ToolbarItem(placement: .automatic) {
                 Button {
                     store.runNow(task)
                 } label: {
-                    Label("立即运行", systemImage: "play.fill")
+                    Label(L10n.string("toolbar.run_now"), systemImage: "play.fill")
                 }
             }
         }
@@ -58,49 +58,65 @@ struct TaskDetailView: View {
 
     private var overview: some View {
         Form {
-            Section("常规") {
-                LabeledContent("名称", value: task.name)
-                LabeledContent("状态", value: task.enabled ? "已启用" : "已禁用")
-                LabeledContent("Label") {
+            Section(L10n.string("section.general")) {
+                LabeledContent(L10n.string("field.name"), value: task.name)
+                LabeledContent(L10n.string("field.status"), value: L10n.enabledLabel(task.enabled))
+                LabeledContent(L10n.string("field.label")) {
                     Text(task.label)
                         .textSelection(.enabled)
                         .font(.system(.body, design: .monospaced))
                 }
                 if !task.notes.isEmpty {
-                    LabeledContent("备注", value: task.notes)
+                    LabeledContent(L10n.string("field.notes"), value: task.notes)
                 }
             }
 
-            Section("触发器") {
-                LabeledContent("类型", value: task.trigger.kind.title)
-                LabeledContent("摘要", value: task.trigger.summary)
+            Section(L10n.string("section.trigger")) {
+                LabeledContent(L10n.string("field.type"), value: task.trigger.kind.title)
+                LabeledContent(L10n.string("field.summary"), value: task.trigger.summary)
             }
 
-            Section("操作") {
-                LabeledContent("程序") {
+            Section(L10n.string("section.action")) {
+                LabeledContent(L10n.string("field.program")) {
                     Text(task.action.executablePath)
                         .textSelection(.enabled)
                         .font(.system(.body, design: .monospaced))
                 }
                 if !task.action.arguments.isEmpty {
-                    LabeledContent("参数", value: task.action.arguments)
+                    LabeledContent(L10n.string("field.arguments"), value: task.action.arguments)
                 }
                 if !task.action.workingDirectory.isEmpty {
-                    LabeledContent("工作目录", value: task.action.workingDirectory)
+                    LabeledContent(L10n.string("field.working_directory"), value: task.action.workingDirectory)
                 }
             }
 
-            Section("条件与设置") {
-                LabeledContent("需要接通电源", value: task.conditions.requireACPower ? "是" : "否")
-                LabeledContent("需要网络", value: task.conditions.requireNetwork ? "是" : "否")
-                LabeledContent("超时", value: task.settings.timeoutSeconds > 0 ? "\(task.settings.timeoutSeconds) 秒" : "无")
-                LabeledContent("失败重试", value: task.settings.restartOnFailure ? "是（最多 \(task.settings.maxRestarts) 次）" : "否")
-                LabeledContent("允许按需运行", value: task.settings.allowDemandStart ? "是" : "否")
+            Section(L10n.string("section.conditions_settings")) {
+                LabeledContent(L10n.string("field.require_ac"), value: L10n.yesNo(task.conditions.requireACPower))
+                LabeledContent(L10n.string("field.require_network"), value: L10n.yesNo(task.conditions.requireNetwork))
+                LabeledContent(
+                    L10n.string("field.timeout"),
+                    value: task.settings.timeoutSeconds > 0
+                        ? L10n.string("editor.timeout_seconds_format", task.settings.timeoutSeconds)
+                        : L10n.string("editor.timeout_none")
+                )
+                LabeledContent(
+                    L10n.string("field.restart_on_failure"),
+                    value: task.settings.restartOnFailure
+                        ? L10n.string("editor.restart_yes_format", task.settings.maxRestarts)
+                        : L10n.yesNo(false)
+                )
+                LabeledContent(L10n.string("field.allow_demand"), value: L10n.yesNo(task.settings.allowDemandStart))
             }
 
-            Section("时间") {
-                LabeledContent("创建于", value: task.createdAt.formatted(date: .abbreviated, time: .shortened))
-                LabeledContent("修改于", value: task.modifiedAt.formatted(date: .abbreviated, time: .shortened))
+            Section(L10n.string("section.time")) {
+                LabeledContent(
+                    L10n.string("field.created_at"),
+                    value: task.createdAt.formatted(date: .abbreviated, time: .shortened)
+                )
+                LabeledContent(
+                    L10n.string("field.modified_at"),
+                    value: task.modifiedAt.formatted(date: .abbreviated, time: .shortened)
+                )
             }
         }
         .formStyle(.grouped)

@@ -15,7 +15,11 @@ struct HistoryListView: View {
     var body: some View {
         Group {
             if records.isEmpty {
-                ContentUnavailableView("暂无历史", systemImage: "clock", description: Text("任务运行后会在此显示退出码与日志路径。"))
+                ContentUnavailableView(
+                    L10n.string("empty.no_history.title"),
+                    systemImage: "clock",
+                    description: Text(L10n.string("empty.no_history.body"))
+                )
             } else {
                 List(records) { record in
                     VStack(alignment: .leading, spacing: 6) {
@@ -28,7 +32,7 @@ struct HistoryListView: View {
                                 .font(.caption)
                         }
                         if let ended = record.endedAt {
-                            Text("结束：\(ended.formatted(date: .omitted, time: .standard))")
+                            Text(L10n.string("history.ended_format", ended.formatted(date: .omitted, time: .standard)))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

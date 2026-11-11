@@ -7,23 +7,23 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var preferences = preferences
         Form {
-            Section("默认值") {
-                TextField("默认可执行文件", text: $preferences.data.defaultExecutablePath)
+            Section(L10n.string("section.defaults")) {
+                TextField(L10n.string("field.default_executable"), text: $preferences.data.defaultExecutablePath)
             }
 
-            Section("历史") {
+            Section(L10n.string("detail.history")) {
                 Stepper(value: $preferences.data.logRetentionDays, in: 1...365) {
-                    Text("保留 \(preferences.data.logRetentionDays) 天")
+                    Text(L10n.string("settings.history_retention_format", preferences.data.logRetentionDays))
                 }
-                Button("立即清理过期历史") {
+                Button(L10n.string("settings.purge_history")) {
                     store.reloadHistoryCleanup()
                 }
             }
 
-            Section("关于") {
-                LabeledContent("应用", value: "Task Scheduler")
-                LabeledContent("调度后端", value: "launchd (LaunchAgents)")
-                LabeledContent("数据目录") {
+            Section(L10n.string("section.about")) {
+                LabeledContent(L10n.string("field.app"), value: L10n.string("app.name"))
+                LabeledContent(L10n.string("field.backend"), value: L10n.string("settings.backend_value"))
+                LabeledContent(L10n.string("field.data_directory")) {
                     Text(AppPaths.applicationSupport.path)
                         .textSelection(.enabled)
                         .font(.system(.caption, design: .monospaced))

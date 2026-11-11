@@ -15,7 +15,7 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $filter) {
-                Section("资料库") {
+                Section(L10n.string("sidebar.library")) {
                     ForEach(TaskFilter.allCases) { item in
                         Label(item.title, systemImage: item.systemImage)
                             .tag(item)
@@ -23,7 +23,7 @@ struct ContentView: View {
                 }
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 240)
-            .navigationTitle("任务计划")
+            .navigationTitle(L10n.string("app.name"))
         } content: {
             taskList
                 .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 480)
@@ -33,16 +33,20 @@ struct ContentView: View {
                     editingTask = task
                 }
             } else {
-                ContentUnavailableView("选择任务", systemImage: "calendar.badge.clock", description: Text("从列表中选择一个任务，或新建任务。"))
+                ContentUnavailableView(
+                    L10n.string("empty.select_task.title"),
+                    systemImage: "calendar.badge.clock",
+                    description: Text(L10n.string("empty.select_task.body"))
+                )
             }
         }
-        .searchable(text: $search, placement: .toolbar, prompt: "搜索任务")
+        .searchable(text: $search, placement: .toolbar, prompt: L10n.string("search.prompt"))
         .toolbar {
             ToolbarItemGroup {
                 Button {
                     isCreating = true
                 } label: {
-                    Label("新建", systemImage: "plus")
+                    Label(L10n.string("toolbar.new"), systemImage: "plus")
                 }
                 .keyboardShortcut("n", modifiers: .command)
 
@@ -51,7 +55,7 @@ struct ContentView: View {
                         store.runNow(task)
                     }
                 } label: {
-                    Label("运行", systemImage: "play.fill")
+                    Label(L10n.string("toolbar.run"), systemImage: "play.fill")
                 }
                 .disabled(selection == nil)
 
@@ -60,7 +64,12 @@ struct ContentView: View {
                         store.setEnabled(!task.enabled, for: task)
                     }
                 } label: {
-                    Label(store.task(id: selection)?.enabled == true ? "禁用" : "启用", systemImage: "power")
+                    Label(
+                        store.task(id: selection)?.enabled == true
+                            ? L10n.string("toolbar.disable")
+                            : L10n.string("toolbar.enable"),
+                        systemImage: "power"
+                    )
                 }
                 .disabled(selection == nil)
 
@@ -70,7 +79,7 @@ struct ContentView: View {
                         selection = nil
                     }
                 } label: {
-                    Label("删除", systemImage: "trash")
+                    Label(L10n.string("common.delete"), systemImage: "trash")
                 }
                 .disabled(selection == nil)
             }
@@ -79,7 +88,11 @@ struct ContentView: View {
             isCreating = true
         }
         .sheet(isPresented: $isCreating) {
-            TaskEditorView(task: ScheduledTask(name: "新建任务", action: TaskAction(executablePath: "/bin/echo", arguments: "Hello from Task Scheduler"))) { saved in
+            TaskEditorView(
+                task: ScheduledTask(
+                    action: TaskAction(executablePath: "/bin/echo", arguments: "Hello from Task Scheduler")
+                )
+            ) { saved in
                 store.upsert(saved)
                 selection = saved.id
             }
@@ -90,15 +103,11 @@ struct ContentView: View {
                 selection = saved.id
             }
         }
-        .onChange(of: store.lastError) { _, newValue in
-            // Surface via alert below.
-            _ = newValue
-        }
-        .alert("操作失败", isPresented: Binding(
+        .alert(L10n.string("alert.operation_failed"), isPresented: Binding(
             get: { store.lastError != nil },
             set: { if !$0 { store.lastError = nil } }
         )) {
-            Button("好", role: .cancel) { store.lastError = nil }
+            Button(L10n.string("common.ok"), role: .cancel) { store.lastError = nil }
         } message: {
             Text(store.lastError ?? "")
         }
@@ -108,13 +117,17 @@ struct ContentView: View {
         Group {
             if filtered.isEmpty {
                 ContentUnavailableView(
-                    search.isEmpty ? "暂无任务" : "无匹配结果",
+                    search.isEmpty ? L10n.string("empty.no_tasks.title") : L10n.string("empty.no_matches.title"),
                     systemImage: "tray",
-                    description: Text(search.isEmpty ? "点击工具栏“新建”创建第一个计划任务。" : "尝试其他关键词。")
+                    description: Text(
+                        search.isEmpty
+                            ? L10n.string("empty.no_tasks.body")
+                            : L10n.string("empty.no_matches.body")
+                    )
                 )
             } else {
                 Table(filtered, selection: $selection) {
-                    TableColumn("名称") { task in
+                    TableColumn(L10n.string("table.name")) { task in
                         HStack {
                             Image(systemName: task.enabled ? "checkmark.circle.fill" : "pause.circle")
                                 .foregroundStyle(task.enabled ? .green : .secondary)
@@ -128,17 +141,17 @@ struct ContentView: View {
                     }
                     .width(min: 160, ideal: 220)
 
-                    TableColumn("状态") { task in
-                        Text(task.enabled ? "已启用" : "已禁用")
+                    TableColumn(L10n.string("table.status")) { task in
+                        Text(L10n.enabledLabel(task.enabled))
                             .foregroundStyle(task.enabled ? .primary : .secondary)
                     }
                     .width(70)
 
-                    TableColumn("上次结果") { task in
+                    TableColumn(L10n.string("table.last_result")) { task in
                         if let latest = store.history.latest(for: task.id) {
                             Text(latest.statusText)
                         } else {
-                            Text("—")
+                            Text(L10n.string("common.em_dash"))
                                 .foregroundStyle(.secondary)
                         }
                     }

@@ -20,7 +20,7 @@ struct TaskSchedulerApp: App {
         }
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("新建任务") {
+                Button(L10n.string("app.new_task")) {
                     NotificationCenter.default.post(name: .createTask, object: nil)
                 }
                 .keyboardShortcut("n", modifiers: .command)
@@ -36,5 +36,5 @@ struct TaskSchedulerApp: App {
 }
 
 extension Notification.Name {
-    static let createTask = Notification.Name("com.ra1n.taskscheduler.createTask")
+    static let createTask = Notification.Name("dev.ra1no3o.taskscheduler.createTask")
 }

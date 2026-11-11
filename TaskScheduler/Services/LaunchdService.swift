@@ -8,8 +8,8 @@ enum LaunchdError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .commandFailed(let message): return message
-        case .invalidExecutable(let path): return "可执行文件无效：\(path)"
-        case .encodeFailed: return "无法生成 LaunchAgent plist"
+        case .invalidExecutable(let path): return L10n.string("error.invalid_executable", path)
+        case .encodeFailed: return L10n.string("error.encode_failed")
         }
     }
 }
@@ -162,7 +162,7 @@ struct LaunchdService {
         if process.terminationStatus != 0 {
             let message = errText.isEmpty ? outText : errText
             throw LaunchdError.commandFailed(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? "launchctl \(arguments.joined(separator: " ")) 失败 (\(process.terminationStatus))"
+                ? L10n.string("error.launchctl_failed", arguments.joined(separator: " "), process.terminationStatus)
                 : message)
         }
         return outText

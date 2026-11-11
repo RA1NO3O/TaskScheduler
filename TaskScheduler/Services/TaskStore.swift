@@ -97,7 +97,7 @@ final class TaskStore {
         lastError = nil
         do {
             if !task.settings.allowDemandStart {
-                lastError = "此任务不允许按需运行"
+                lastError = L10n.string("error.demand_start_disabled")
                 return
             }
             // Ensure installed before kickstart.
@@ -136,9 +136,9 @@ enum TaskFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: return "全部"
-        case .enabled: return "已启用"
-        case .disabled: return "已禁用"
+        case .all: return L10n.string("filter.all")
+        case .enabled: return L10n.string("filter.enabled")
+        case .disabled: return L10n.string("filter.disabled")
         }
     }
 
