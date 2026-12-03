@@ -19,8 +19,10 @@ It covers the everyday capabilities of Windows Task Scheduler (create / edit / e
 - **Settings**: on-demand start, retry on failure (`KeepAlive`), timeout
 - **History**: exit code, skip reason, stdout/stderr paths
 - **Localization**: English + Simplified Chinese (`Localizable.xcstrings`)
+- **Custom label domains**: per-task reverse-DNS identity (default `dev.ra1no3o.taskscheduler`)
+- **Finder menus**: reveal LaunchAgents / task plist / Application Support
 
-Only agents with the label prefix `dev.ra1no3o.taskscheduler.` are managed. System or third-party LaunchAgents are left alone.
+Tasks are identified as `<label-domain>.<task-uuid>`. The app only creates/updates/deletes labels it manages for those tasks; unrelated LaunchAgents are left alone.
 
 ## Build & run
 
@@ -28,6 +30,7 @@ Only agents with the label prefix `dev.ra1no3o.taskscheduler.` are managed. Syst
 open TaskScheduler.xcodeproj
 # or
 xcodebuild -scheme TaskScheduler -configuration Debug build
+xcodebuild test -scheme TaskScheduler -destination 'platform=macOS'
 ```
 
 App Sandbox is **off** so the app can write `~/Library/LaunchAgents` and call `launchctl`.
@@ -37,11 +40,12 @@ App Sandbox is **off** so the app can write `~/Library/LaunchAgents` and call `l
 | Data | Path |
 |------|------|
 | Task index | `~/Library/Application Support/TaskScheduler/tasks.json` |
-| LaunchAgent | `~/Library/LaunchAgents/dev.ra1no3o.taskscheduler.<uuid>.plist` |
+| LaunchAgent | `~/Library/LaunchAgents/<label-domain>.<uuid>.plist` |
 | Runner / logs / history | `~/Library/Application Support/TaskScheduler/` |
 
 ## Documentation
 
+- [User Guide](docs/USER_GUIDE.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)
@@ -57,4 +61,5 @@ gh repo create TaskScheduler --public --source=. --remote=origin --push
 
 - User LaunchAgents only (no system daemons)
 - No Windows-style event-subscription triggers
-- Failure retries rely on launchd `KeepAlive`; the “max retries” setting is stored for a stronger future policy
+- Once triggers use calendar month/day/time plus an on-disk “already ran” marker (launchd has no Year key)
+- Failure retries use launchd `KeepAlive`; the runner stops after the configured max restart count

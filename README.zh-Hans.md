@@ -19,8 +19,10 @@ English README: [README.md](README.md).
 - **设置**：按需运行、失败重试（`KeepAlive`）、超时
 - **历史**：退出码、跳过原因、stdout/stderr 路径
 - **国际化**：英语 + 简体中文（`Localizable.xcstrings`）
+- **自定义标签域名**：每个任务可设 reverse-DNS（默认 `dev.ra1no3o.taskscheduler`）
+- **访达菜单**：打开 LaunchAgents / 任务 plist / Application Support
 
-仅管理 Label 前缀为 `dev.ra1no3o.taskscheduler.` 的用户级 Agent。
+任务 Label 为 `<标签域名>.<任务 UUID>`。应用只管理它创建的这些任务，不会改动无关 LaunchAgent。
 
 ## 构建与运行
 
@@ -37,11 +39,12 @@ xcodebuild -scheme TaskScheduler -configuration Debug build
 | 内容 | 路径 |
 |------|------|
 | 任务索引 | `~/Library/Application Support/TaskScheduler/tasks.json` |
-| LaunchAgent | `~/Library/LaunchAgents/dev.ra1no3o.taskscheduler.<uuid>.plist` |
+| LaunchAgent | `~/Library/LaunchAgents/<标签域名>.<uuid>.plist` |
 | Runner / 日志 / 历史 | `~/Library/Application Support/TaskScheduler/` |
 
 ## 文档
 
+- [用户指南](docs/USER_GUIDE.md)
 - [架构说明](docs/ARCHITECTURE.md)
 - [贡献指南](CONTRIBUTING.md)
 - [安全说明](SECURITY.md)
@@ -51,4 +54,5 @@ xcodebuild -scheme TaskScheduler -configuration Debug build
 
 - 仅用户级 LaunchAgent，不含系统 Daemon
 - 无 Windows 事件订阅式触发
-- 失败重试依赖 launchd `KeepAlive`；「最多重试」字段为后续加强预留
+- 「仅一次」使用月/日/时分 + 磁盘完成标记（launchd 无 Year 键）
+- 失败重试依赖 launchd `KeepAlive`；达到设定次数后由 runner 停止
