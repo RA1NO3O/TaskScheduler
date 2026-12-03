@@ -1,5 +1,7 @@
 # Xcode
 DerivedData/
+.derivedData/
+.xcode-skills/
 build/
 *.xcuserstate
 **/xcuserdata/

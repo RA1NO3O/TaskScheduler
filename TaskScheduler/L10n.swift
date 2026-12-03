@@ -28,6 +28,10 @@ enum L10n {
             return string("skip.network_required")
         case "invalid_working_directory":
             return string("skip.invalid_working_directory")
+        case "once_already_ran":
+            return string("skip.once_already_ran")
+        case "max_restarts":
+            return string("skip.max_restarts")
         case let value where value.hasPrefix("timeout:"):
             let seconds = value.split(separator: ":").last.map(String.init) ?? "?"
             return string("skip.timeout_format", seconds)

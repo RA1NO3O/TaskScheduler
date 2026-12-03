@@ -27,9 +27,17 @@ When you add a visible string:
 - Only manage LaunchAgents whose label starts with `dev.ra1no3o.taskscheduler.`.
 - Avoid touching system LaunchDaemons in v1.
 
+## Tests
+
+```bash
+xcodebuild test -scheme TaskScheduler -destination 'platform=macOS'
+```
+
+`TaskSchedulerTests` covers label domains, plist mapping, and TaskStore enable/disable behavior with a mock `LaunchdClient`. When changing install/disable ordering, extend `TaskStoreDisableTests`.
+
 ## Pull requests
 
-- Describe the user-facing change and how you tested it (build + at least one create/run/delete cycle with `launchctl`).
+- Describe the user-facing change and how you tested it (`xcodebuild test` + at least one create/run/delete cycle with `launchctl`).
 - Keep commits focused; do not commit `DerivedData/`, `xcuserdata/`, or personal signing secrets beyond the shared project settings already in the repo.
 
 ## License

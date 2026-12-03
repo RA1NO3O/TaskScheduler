@@ -3,6 +3,9 @@ import Observation
 
 @Observable
 final class HistoryStore {
+    /// Bumped when history may have changed so SwiftUI can refresh Last Result / lists.
+    private(set) var revision: Int = 0
+
     private let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -15,6 +18,10 @@ final class HistoryStore {
         decoder.dateDecodingStrategy = .iso8601
         return decoder
     }()
+
+    func noteExternalChange() {
+        revision += 1
+    }
 
     func records(for taskID: UUID) -> [RunRecord] {
         let url = AppPaths.historyURL(for: taskID)
@@ -35,6 +42,7 @@ final class HistoryStore {
         let url = AppPaths.historyURL(for: record.taskID)
         let data = try encoder.encode(existing)
         try data.write(to: url, options: .atomic)
+        noteExternalChange()
     }
 
     func purgeOlderThan(days: Int) {
@@ -44,6 +52,7 @@ final class HistoryStore {
         guard let files = try? fm.contentsOfDirectory(at: AppPaths.historyDirectory, includingPropertiesForKeys: nil) else {
             return
         }
+        var changed = false
         for file in files where file.pathExtension == "json" {
             guard let records = try? decoder.decode([RunRecord].self, from: Data(contentsOf: file)) else { continue }
             let filtered = records.filter { $0.startedAt >= cutoff }
@@ -60,11 +69,16 @@ final class HistoryStore {
                         try? fm.removeItem(atPath: stderr)
                     }
                 }
+                changed = true
             }
+        }
+        if changed {
+            noteExternalChange()
         }
     }
 
     func deleteHistory(for taskID: UUID) {
         try? FileManager.default.removeItem(at: AppPaths.historyURL(for: taskID))
+        noteExternalChange()
     }
 }

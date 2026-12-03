@@ -5,12 +5,14 @@ struct TaskEditorView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: ScheduledTask
-    var onSave: (ScheduledTask) -> Void
+    /// Returns `true` when the store accepted the save; the editor dismisses only then.
+    var onSave: (ScheduledTask) async -> Bool
 
     @State private var environmentText: String = ""
     @State private var selectedWeekdays: Set<Int> = []
+    @State private var isSaving = false
 
-    init(task: ScheduledTask, onSave: @escaping (ScheduledTask) -> Void) {
+    init(task: ScheduledTask, onSave: @escaping (ScheduledTask) async -> Bool) {
         _draft = State(initialValue: task)
         self.onSave = onSave
         _environmentText = State(initialValue: Self.encodeEnvironment(task.action.environment))
@@ -21,17 +23,58 @@ struct TaskEditorView: View {
         draft.createdAt == draft.modifiedAt && draft.name == L10n.newTaskName
     }
 
+    private var domainIsValid: Bool {
+        LabelDomain.isValid(draft.labelDomain)
+    }
+
+    private var onceScheduleIsPast: Bool {
+        guard draft.trigger.kind == .once else { return false }
+        do {
+            try TaskValidation.validateOnceSchedule(draft.trigger, enabled: true)
+            return false
+        } catch {
+            return true
+        }
+    }
+
+    private var previewLabel: String {
+        LabelDomain.makeLabel(domain: draft.labelDomain, taskID: draft.id)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section(L10n.string("section.general")) {
+                Section {
                     TextField(L10n.string("field.name"), text: $draft.name)
                     Toggle(L10n.string("field.enabled"), isOn: $draft.enabled)
                     TextField(L10n.string("field.notes"), text: $draft.notes, axis: .vertical)
                         .lineLimit(2...4)
+                } header: {
+                    Text(L10n.string("section.general"))
+                } footer: {
+                    Text(L10n.string("help.editor.general"))
                 }
 
-                Section(L10n.string("section.trigger")) {
+                Section {
+                    TextField(L10n.string("field.label_domain"), text: $draft.labelDomain)
+                        .font(.system(.body, design: .monospaced))
+                        .textFieldStyle(.roundedBorder)
+                    LabeledContent(L10n.string("field.label_preview")) {
+                        Text(previewLabel)
+                            .textSelection(.enabled)
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(domainIsValid ? Color.secondary : Color.red)
+                    }
+                } header: {
+                    Text(L10n.string("section.label_domain"))
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(L10n.string("help.editor.label_domain"))
+                        helpLinkRow
+                    }
+                }
+
+                Section {
                     Picker(L10n.string("field.type"), selection: $draft.trigger.kind) {
                         ForEach(TriggerKind.allCases) { kind in
                             Text(kind.title).tag(kind)
@@ -72,9 +115,13 @@ struct TaskEditorView: View {
                         Text(L10n.string("editor.at_login_help"))
                             .foregroundStyle(.secondary)
                     }
+                } header: {
+                    Text(L10n.string("section.trigger"))
+                } footer: {
+                    Text(L10n.string("help.editor.trigger"))
                 }
 
-                Section(L10n.string("section.action")) {
+                Section {
                     HStack {
                         TextField(L10n.string("field.executable"), text: $draft.action.executablePath)
                         Button(L10n.string("common.choose")) { pickExecutable() }
@@ -96,14 +143,29 @@ struct TaskEditorView: View {
                     )
                     .lineLimit(2...6)
                     .font(.system(.body, design: .monospaced))
+                } header: {
+                    Text(L10n.string("section.action"))
+                } footer: {
+                    Text(L10n.string("help.editor.action"))
                 }
 
-                Section(L10n.string("section.conditions")) {
+                Section {
                     Toggle(L10n.string("editor.require_ac_toggle"), isOn: $draft.conditions.requireACPower)
                     Toggle(L10n.string("editor.require_network_toggle"), isOn: $draft.conditions.requireNetwork)
+                } header: {
+                    Text(L10n.string("section.conditions"))
+                } footer: {
+                    Text(L10n.string("help.editor.conditions"))
                 }
 
-                Section(L10n.string("section.settings")) {
+                if onceScheduleIsPast && draft.enabled {
+                    Section {
+                        Label(L10n.string("error.once_in_past"), systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                }
+
+                Section {
                     Toggle(L10n.string("editor.allow_demand_toggle"), isOn: $draft.settings.allowDemandStart)
                     Toggle(L10n.string("editor.restart_toggle"), isOn: $draft.settings.restartOnFailure)
                     if draft.settings.restartOnFailure {
@@ -118,6 +180,10 @@ struct TaskEditorView: View {
                                 : L10n.string("editor.timeout_format", draft.settings.timeoutSeconds)
                         )
                     }
+                } header: {
+                    Text(L10n.string("section.settings"))
+                } footer: {
+                    Text(L10n.string("help.editor.settings"))
                 }
             }
             .formStyle(.grouped)
@@ -127,15 +193,80 @@ struct TaskEditorView: View {
                     Button(L10n.string("common.cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.string("common.save")) { save() }
-                        .disabled(
-                            draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                || draft.action.executablePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        )
+                    Button(L10n.string("common.save")) {
+                        Task { await save() }
+                    }
+                    .disabled(
+                        isSaving
+                            || draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || draft.action.executablePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || !domainIsValid
+                            || (onceScheduleIsPast && draft.enabled)
+                    )
                 }
             }
-            .frame(minWidth: 560, minHeight: 520)
+            .frame(minWidth: 620, minHeight: 600)
         }
+    }
+
+    private var helpLinkRow: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            helpLinkButton(
+                title: L10n.string("help.link.user_guide"),
+                systemImage: "book"
+            ) {
+                NotificationCenter.default.post(name: .openUserGuide, object: nil)
+            }
+            helpLinkButton(
+                title: L10n.string("help.link.launchd_plist"),
+                systemImage: "doc.text",
+                showsExternalIndicator: true
+            ) {
+                HelpOpener.openLaunchdPlistManPage()
+            }
+            helpLinkButton(
+                title: L10n.string("help.link.launchctl"),
+                systemImage: "terminal",
+                showsExternalIndicator: true
+            ) {
+                HelpOpener.openLaunchctlManPage()
+            }
+            helpLinkButton(
+                title: L10n.string("help.link.daemons_agents"),
+                systemImage: "safari",
+                showsExternalIndicator: true
+            ) {
+                HelpOpener.openDaemonsAndAgentsDoc()
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private func helpLinkButton(
+        title: String,
+        systemImage: String,
+        showsExternalIndicator: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Image(systemName: systemImage)
+                    .imageScale(.small)
+                    .frame(width: 12, alignment: .center)
+                Text(title)
+                if showsExternalIndicator {
+                    Image(systemName: "arrow.up.right")
+                        .imageScale(.small)
+                        .font(.caption2)
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(Color(nsColor: .linkColor))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityAddTraits(.isLink)
     }
 
     private var weekdayPicker: some View {
@@ -160,7 +291,11 @@ struct TaskEditorView: View {
         }
     }
 
-    private func save() {
+    private func save() async {
+        guard !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
+        draft.labelDomain = LabelDomain.normalize(draft.labelDomain)
         draft.action.environment = Self.decodeEnvironment(environmentText)
         if draft.trigger.kind == .weekly {
             draft.trigger.weekdays = selectedWeekdays.sorted()
@@ -169,8 +304,9 @@ struct TaskEditorView: View {
             }
         }
         draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        onSave(draft)
-        dismiss()
+        if await onSave(draft) {
+            dismiss()
+        }
     }
 
     private func pickExecutable() {

@@ -1,7 +1,7 @@
 import Foundation
 
 enum AppPaths {
-    static let labelPrefix = "dev.ra1no3o.taskscheduler."
+    static let defaultLabelDomain = LabelDomain.fallback
 
     static var applicationSupport: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -49,6 +49,19 @@ enum AppPaths {
 
     static func historyURL(for taskID: UUID) -> URL {
         historyDirectory.appendingPathComponent("\(taskID.uuidString.lowercased()).json")
+    }
+
+    /// Marker written by the runner after a `.once` trigger has executed.
+    static func onceDoneURL(for taskID: UUID) -> URL {
+        runnersDirectory.appendingPathComponent("\(taskID.uuidString.lowercased()).once-done")
+    }
+
+    static func launchdStdoutURL(for taskID: UUID) -> URL {
+        logsDirectory.appendingPathComponent("\(taskID.uuidString.lowercased()).launchd.out")
+    }
+
+    static func launchdStderrURL(for taskID: UUID) -> URL {
+        logsDirectory.appendingPathComponent("\(taskID.uuidString.lowercased()).launchd.err")
     }
 
     static var preferencesURL: URL {

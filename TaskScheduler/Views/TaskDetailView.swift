@@ -29,16 +29,21 @@ struct TaskDetailView: View {
                 }
             }
             .pickerStyle(.segmented)
-            .padding()
+            .padding(.horizontal)
+            .padding(.vertical, 12)
 
             Divider()
 
-            switch pane {
-            case .overview:
-                overview
-            case .history:
-                HistoryListView(taskID: task.id)
+            // Keep Overview / History in the same container so layout does not jump.
+            Group {
+                switch pane {
+                case .overview:
+                    overview
+                case .history:
+                    HistoryListView(taskID: task.id)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .navigationTitle(task.name)
         .toolbar {
@@ -48,9 +53,17 @@ struct TaskDetailView: View {
             }
             ToolbarItem(placement: .automatic) {
                 Button {
-                    store.runNow(task)
+                    Task { await store.runNow(task) }
                 } label: {
                     Label(L10n.string("toolbar.run_now"), systemImage: "play.fill")
+                }
+                .disabled(!task.enabled || !task.settings.allowDemandStart || store.isBusy)
+            }
+            ToolbarItem(placement: .automatic) {
+                Button {
+                    FinderReveal.plist(for: task)
+                } label: {
+                    Label(L10n.string("menu.reveal_task_plist"), systemImage: "folder")
                 }
             }
         }
@@ -58,9 +71,10 @@ struct TaskDetailView: View {
 
     private var overview: some View {
         Form {
-            Section(L10n.string("section.general")) {
+            Section {
                 LabeledContent(L10n.string("field.name"), value: task.name)
                 LabeledContent(L10n.string("field.status"), value: L10n.enabledLabel(task.enabled))
+                LabeledContent(L10n.string("field.label_domain"), value: task.labelDomain)
                 LabeledContent(L10n.string("field.label")) {
                     Text(task.label)
                         .textSelection(.enabled)
@@ -69,14 +83,22 @@ struct TaskDetailView: View {
                 if !task.notes.isEmpty {
                     LabeledContent(L10n.string("field.notes"), value: task.notes)
                 }
+            } header: {
+                Text(L10n.string("section.general"))
+            } footer: {
+                Text(L10n.string("help.overview.general"))
             }
 
-            Section(L10n.string("section.trigger")) {
+            Section {
                 LabeledContent(L10n.string("field.type"), value: task.trigger.kind.title)
                 LabeledContent(L10n.string("field.summary"), value: task.trigger.summary)
+            } header: {
+                Text(L10n.string("section.trigger"))
+            } footer: {
+                Text(L10n.string("help.overview.trigger"))
             }
 
-            Section(L10n.string("section.action")) {
+            Section {
                 LabeledContent(L10n.string("field.program")) {
                     Text(task.action.executablePath)
                         .textSelection(.enabled)
@@ -88,9 +110,11 @@ struct TaskDetailView: View {
                 if !task.action.workingDirectory.isEmpty {
                     LabeledContent(L10n.string("field.working_directory"), value: task.action.workingDirectory)
                 }
+            } header: {
+                Text(L10n.string("section.action"))
             }
 
-            Section(L10n.string("section.conditions_settings")) {
+            Section {
                 LabeledContent(L10n.string("field.require_ac"), value: L10n.yesNo(task.conditions.requireACPower))
                 LabeledContent(L10n.string("field.require_network"), value: L10n.yesNo(task.conditions.requireNetwork))
                 LabeledContent(
@@ -106,6 +130,8 @@ struct TaskDetailView: View {
                         : L10n.yesNo(false)
                 )
                 LabeledContent(L10n.string("field.allow_demand"), value: L10n.yesNo(task.settings.allowDemandStart))
+            } header: {
+                Text(L10n.string("section.conditions_settings"))
             }
 
             Section(L10n.string("section.time")) {
