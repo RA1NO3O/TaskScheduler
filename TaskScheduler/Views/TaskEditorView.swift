@@ -210,24 +210,63 @@ struct TaskEditorView: View {
     }
 
     private var helpLinkRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button(L10n.string("help.link.user_guide")) {
+        VStack(alignment: .leading, spacing: 5) {
+            helpLinkButton(
+                title: L10n.string("help.link.user_guide"),
+                systemImage: "book"
+            ) {
                 NotificationCenter.default.post(name: .openUserGuide, object: nil)
             }
-            .buttonStyle(.borderless)
-            Button(L10n.string("help.link.launchd_plist")) {
+            helpLinkButton(
+                title: L10n.string("help.link.launchd_plist"),
+                systemImage: "doc.text",
+                showsExternalIndicator: true
+            ) {
                 HelpOpener.openLaunchdPlistManPage()
             }
-            .buttonStyle(.borderless)
-            Button(L10n.string("help.link.launchctl")) {
+            helpLinkButton(
+                title: L10n.string("help.link.launchctl"),
+                systemImage: "terminal",
+                showsExternalIndicator: true
+            ) {
                 HelpOpener.openLaunchctlManPage()
             }
-            .buttonStyle(.borderless)
-            Button(L10n.string("help.link.daemons_agents")) {
+            helpLinkButton(
+                title: L10n.string("help.link.daemons_agents"),
+                systemImage: "safari",
+                showsExternalIndicator: true
+            ) {
                 HelpOpener.openDaemonsAndAgentsDoc()
             }
-            .buttonStyle(.borderless)
         }
+        .padding(.top, 2)
+    }
+
+    private func helpLinkButton(
+        title: String,
+        systemImage: String,
+        showsExternalIndicator: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Image(systemName: systemImage)
+                    .imageScale(.small)
+                    .frame(width: 12, alignment: .center)
+                Text(title)
+                if showsExternalIndicator {
+                    Image(systemName: "arrow.up.right")
+                        .imageScale(.small)
+                        .font(.caption2)
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(Color(nsColor: .linkColor))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityAddTraits(.isLink)
     }
 
     private var weekdayPicker: some View {

@@ -262,6 +262,7 @@ struct ContentView: View {
                         HStack {
                             Image(systemName: task.enabled ? "checkmark.circle.fill" : "pause.circle")
                                 .foregroundStyle(task.enabled ? .green : .secondary)
+                                .accessibilityLabel(L10n.enabledLabel(task.enabled))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(task.name)
                                 Text(task.trigger.summary)
@@ -274,47 +275,12 @@ struct ContentView: View {
                                     .help(L10n.string("status.launchd_mismatch"))
                             }
                         }
-                        .contentShape(Rectangle())
-                        .onTapGesture(count: 2) {
-                            selection = task.id
-                            editingTask = task
-                        }
-                        .contextMenu {
-                            Button(L10n.string("common.edit")) {
-                                selection = task.id
-                                editingTask = task
-                            }
-                            Button(L10n.string("toolbar.run_now")) {
-                                Task { await store.runNow(task) }
-                            }
-                            .disabled(!task.enabled || !task.settings.allowDemandStart || store.isBusy)
-                            if task.enabled {
-                                Button(L10n.string("toolbar.disable")) {
-                                    pendingConfirm = .disable(task)
-                                }
-                            } else {
-                                Button(L10n.string("toolbar.enable")) {
-                                    Task { await store.setEnabled(true, for: task) }
-                                }
-                            }
-                            Button(L10n.string("menu.reveal_task_plist")) {
-                                FinderReveal.plist(for: task)
-                            }
-                            Divider()
-                            Button(L10n.string("common.delete"), role: .destructive) {
-                                pendingConfirm = .delete(task)
-                            }
-                        }
                     }
                     .width(min: 160, ideal: 220)
 
                     TableColumn(L10n.string("table.status")) { task in
                         Text(L10n.enabledLabel(task.enabled))
                             .foregroundStyle(task.enabled ? .primary : .secondary)
-                            .onTapGesture(count: 2) {
-                                selection = task.id
-                                editingTask = task
-                            }
                     }
                     .width(70)
 
@@ -328,12 +294,42 @@ struct ContentView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
-                        .onTapGesture(count: 2) {
-                            selection = task.id
-                            editingTask = task
-                        }
                     }
                     .width(min: 100, ideal: 140)
+                }
+                // Use Table selection APIs so single-click selects; double-click / Return opens editor.
+                .contextMenu(forSelectionType: UUID.self) { ids in
+                    if let id = ids.first, let task = store.task(id: id) {
+                        Button(L10n.string("common.edit")) {
+                            selection = id
+                            editingTask = task
+                        }
+                        Button(L10n.string("toolbar.run_now")) {
+                            Task { await store.runNow(task) }
+                        }
+                        .disabled(!task.enabled || !task.settings.allowDemandStart || store.isBusy)
+                        if task.enabled {
+                            Button(L10n.string("toolbar.disable")) {
+                                pendingConfirm = .disable(task)
+                            }
+                        } else {
+                            Button(L10n.string("toolbar.enable")) {
+                                Task { await store.setEnabled(true, for: task) }
+                            }
+                        }
+                        Button(L10n.string("menu.reveal_task_plist")) {
+                            FinderReveal.plist(for: task)
+                        }
+                        Divider()
+                        Button(L10n.string("common.delete"), role: .destructive) {
+                            pendingConfirm = .delete(task)
+                        }
+                    }
+                } primaryAction: { ids in
+                    if let id = ids.first, let task = store.task(id: id) {
+                        selection = id
+                        editingTask = task
+                    }
                 }
                 .navigationTitle(filter.title)
             }
